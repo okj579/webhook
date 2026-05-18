@@ -1,0 +1,9 @@
+secret: change-me
+
+validate:
+  headers:
+    X-GitHub-Event: push
+  payload:
+    repository.full_name: owner/repo
+
+command: echo "Received $WEBHOOK_EVENT for $WEBHOOK_HOOK_ID"

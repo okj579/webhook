@@ -1,0 +1,13 @@
+secret: testsecret
+
+validate:
+  headers:
+    X-GitHub-Event: push
+  payload:
+    repository.name: myrepo
+
+command: |
+  echo "hook_id:  $WEBHOOK_HOOK_ID"
+  echo "event:    $WEBHOOK_EVENT"
+  echo "delivery: $WEBHOOK_DELIVERY"
+  echo "payload:  $WEBHOOK_PAYLOAD"

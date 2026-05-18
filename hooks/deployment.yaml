@@ -1,0 +1,29 @@
+secret: testsecret
+
+validate:
+  headers:
+    X-GitHub-Event: deployment
+  payload:
+    repository.full_name: user/myrepo
+    action: created
+    deployment.environment: production
+
+# Depends on: gh, jq
+command: |
+  REPO=$(echo "$WEBHOOK_PAYLOAD" | jq '.repository.full_name')
+  ENVIRONMENT=$(echo "$WEBHOOK_PAYLOAD" | jq '.deployment.environment')
+  DEPLOYMENT_ID=$(echo "$WEBHOOK_PAYLOAD" | jq '.deployment.id')
+  SERVER=$(hostname)
+  
+  set_status() {
+    gh api -X POST "repos/$REPO/deployments/$DEPLOYMENT_ID/statuses" -f environment="$ENVIRONMENT" \
+      -f status="$1" -f description="$2" > /dev/null
+  }
+  on_exit() { [[ $? -eq 0 ]] || set_status failure }
+  trap on_exit EXIT
+  
+  set_status in_progress "Started $ENVIRONMENT deployment on $SERVER"
+  
+  echo "Do something..."
+
+  set_status success

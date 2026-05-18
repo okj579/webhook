@@ -1,0 +1,40 @@
+[package]
+name = "webhook"
+description = "A lightweight GitHub webhook server"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["okj579"]
+
+
+[package.metadata.deb]
+name = "okj-webhook"
+section = "web"
+maintainer-scripts = "debian/"
+systemd-units = {}
+assets = [
+    ["target/release/webhook", "usr/bin/", "755"],
+    ["man/webhook.1", "usr/share/man/man1/webhook.1", "644"],
+    ["debian/webhook.conf", "etc/webhook/webhook.conf", "644"],
+    ["hooks/push.yaml", "etc/webhook/hooks.d/push.yaml.example", "644"],
+    ["hooks/deployment.yaml", "etc/webhook/hooks.d/deployment.yaml.example", "644"],
+]
+
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["trace"] }
+hmac = "0.12"
+sha2 = "0.10"
+bytes = "1"
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yml = "0.0"
+anyhow = "1"
+rust-ini = "0.21"
+thiserror = "2"
+clap = { version = "4", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

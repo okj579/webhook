@@ -1,0 +1,201 @@
+.TH WEBHOOK 1 "2026-05-18" "webhook" "User Commands"
+.
+.SH NAME
+webhook \- GitHub webhook server
+.
+.SH SYNOPSIS
+.B webhook
+[\fIOPTIONS\fR]
+.br
+.B webhook
+.B \-\-config
+\fIFILE\fR
+[\fIOPTIONS\fR]
+.
+.SH DESCRIPTION
+.B webhook
+listens for GitHub webhook POST requests, verifies their HMAC-SHA256 signature,
+optionally validates headers and payload fields, and runs a configured shell
+command.
+.PP
+Each hook is defined by a YAML file in the hooks directory.
+The filename stem becomes the hook ID and determines the URL path:
+a file named \fIdeploy.yaml\fR handles requests to \fB/hooks/deploy\fR.
+.
+.SH OPTIONS
+CLI flags take precedence over values in the configuration file.
+.
+.TP
+.BI \-\-config " FILE"
+Path to an INI configuration file.
+.
+.TP
+.BI \-\-bind " ADDR"
+Address to bind to.
+Default: \fB0.0.0.0\fR.
+.
+.TP
+.BI \-\-port " PORT"
+Port to listen on.
+Default: \fB9000\fR.
+.
+.TP
+.BI \-\-config\-dir " DIR"
+Directory containing hook configuration files (\fI*.yaml\fR or \fI*.yml\fR).
+Default: \fB./hooks\fR.
+.
+.TP
+.BI \-\-log\-level " LEVEL"
+Minimum log level.
+One of \fBerror\fR, \fBwarn\fR, \fBinfo\fR, \fBdebug\fR, \fBtrace\fR.
+Default: \fBinfo\fR.
+Set to \fBdebug\fR to enable per-request access logs and script execution detail.
+The \fBRUST_LOG\fR environment variable overrides this setting.
+.
+.TP
+.BI \-\-script\-timeout " SECS"
+Maximum time in seconds a script may run before being killed.
+Default: \fB30\fR.
+.
+.TP
+.BI \-\-max\-body\-size " BYTES"
+Maximum request body size in bytes.
+Default: \fB2097152\fR (2\ MiB).
+.
+.SH CONFIGURATION FILE
+An INI file may be supplied with \fB\-\-config\fR.
+CLI flags override values in the file.
+.PP
+.nf
+[server]
+bind = 0.0.0.0
+port = 9000
+
+[hooks]
+config_dir = /etc/webhook/hooks.d
+script_timeout = 30
+
+[logging]
+log_level = info
+
+[limits]
+max_body_size = 2097152
+.fi
+.
+.SH HOOK CONFIGURATION
+Hook files are YAML documents placed in the hooks directory.
+.
+.SS Fields
+.TP
+.B secret
+\fI(required)\fR
+The HMAC-SHA256 secret configured in the GitHub webhook.
+Incoming requests must carry a matching
+.B X\-Hub\-Signature\-256
+header.
+.
+.TP
+.B validate.headers
+\fI(optional)\fR
+A map of HTTP header names to expected values.
+All listed headers must be present and match exactly.
+Header names are matched case-insensitively.
+.
+.TP
+.B validate.payload
+\fI(optional)\fR
+A map of dot-notation JSON paths to expected string values.
+For example, \fBrepository.name\fR matches the \fBname\fR field inside the
+\fBrepository\fR object of the parsed JSON body.
+.
+.TP
+.B command
+\fI(required)\fR
+Shell command to execute when the request passes all checks.
+Run via \fBsh\ \-c\fR.
+A non-zero exit code is treated as failure (HTTP\ 500).
+.
+.SS Example
+.nf
+secret: your-webhook-secret
+
+validate:
+  headers:
+    X-GitHub-Event: push
+  payload:
+    repository.name: myrepo
+
+command: /usr/local/bin/deploy.sh
+.fi
+.
+.SH SCRIPT ENVIRONMENT
+The command receives the following environment variables:
+.
+.TP
+.B WEBHOOK_HOOK_ID
+The hook ID (the filename stem of the hook configuration file).
+.
+.TP
+.B WEBHOOK_EVENT
+Value of the \fBX\-GitHub\-Event\fR request header.
+.
+.TP
+.B WEBHOOK_DELIVERY
+Value of the \fBX\-GitHub\-Delivery\fR request header.
+.
+.TP
+.B WEBHOOK_PAYLOAD
+The raw request body. The body is also written to the command's standard input.
+.PP
+The working directory is inherited from the server process.
+.
+.SH AUTHENTICATION
+Requests must include the header:
+.PP
+.nf
+X-Hub-Signature-256: sha256=<hmac-sha256-hex>
+.fi
+.PP
+The HMAC is computed over the raw request body using the hook's \fBsecret\fR.
+Requests with a missing or invalid signature are rejected with HTTP\ 400.
+.
+.SH FILES
+.TP
+.I /etc/webhook/webhook.conf
+Default location for the configuration file when installed as a system service.
+.
+.TP
+.I /etc/webhook/hooks.d/
+Default hook configuration directory when installed as a system service.
+.
+.SH ENVIRONMENT
+.TP
+.B RUST_LOG
+Overrides the \fBlog_level\fR setting.
+Accepts the same level names plus crate-level directives
+(e.g.\& \fBwebhook=debug,tower_http=info\fR).
+.
+.SH EXAMPLES
+Run with defaults, loading hooks from \fI./hooks\fR:
+.PP
+.nf
+webhook
+.fi
+.PP
+Run on port 8080 with debug logging:
+.PP
+.nf
+webhook --port 8080 --log-level debug
+.fi
+.PP
+Run from an INI config file:
+.PP
+.nf
+webhook --config /etc/webhook/webhook.conf
+.fi
+.PP
+Test that a hook file is valid:
+.PP
+.nf
+webhook --config-dir /etc/webhook/hooks.d --log-level debug
+.fi

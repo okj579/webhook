@@ -1,0 +1,15 @@
+[Unit]
+Description=GitHub webhook server
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/webhook --config /etc/webhook/webhook.conf
+Restart=on-failure
+RestartSec=5
+
+# Working directory (scripts inherit this as CWD)
+WorkingDirectory=/etc/webhook
+
+[Install]
+WantedBy=multi-user.target
